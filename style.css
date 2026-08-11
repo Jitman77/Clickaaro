@@ -502,6 +502,80 @@ h1, h2, h3 {
     line-height: 1.6;
 }
 
+.branding-card-compact {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 30px 20px;
+    display: flex;
+    flex-direction: column;
+}
+
+.card-header-compact {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.card-header-compact h3 {
+    margin: 0;
+}
+
+.neon-icon-small {
+    font-size: 1.2rem;
+    color: var(--neon-blue);
+    filter: drop-shadow(0 0 5px rgba(0, 240, 255, 0.8));
+    display: inline-flex;
+    align-items: center;
+}
+
+.branding-grid-compact {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 8px;
+    width: 100%;
+}
+
+.branding-item-compact {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 4px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.03);
+    transition: all 0.3s ease;
+}
+
+.branding-item-compact i {
+    font-size: 1.1rem;
+    color: var(--text-secondary);
+}
+
+.branding-item-compact span {
+    font-size: 0.7rem;
+    color: var(--text-secondary);
+    font-weight: 500;
+    text-align: center;
+    line-height: 1.2;
+}
+
+.branding-item-compact:hover {
+    background: rgba(0, 240, 255, 0.05);
+    border-color: var(--neon-blue);
+    transform: translateY(-2px);
+}
+
+.branding-item-compact:hover i {
+    color: var(--neon-blue);
+    filter: drop-shadow(0 0 5px rgba(0, 240, 255, 0.5));
+}
+
+.branding-item-compact:hover span {
+    color: #fff;
+}
+
 /* Portfolio Section */
 .portfolio-section {
     padding: 100px 5%;

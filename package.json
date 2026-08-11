@@ -1,0 +1,13 @@
+{
+  "name": "clickaaro",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "node -e \"const {spawn}=require('child_process');const b=spawn('npm',['run','dev:backend'],{stdio:'inherit',cwd:'./backend'});const f=spawn('npm',['run','dev:frontend'],{stdio:'inherit',cwd:'./frontend'});\"",
+    "dev:frontend": "cd frontend && npm run dev",
+    "dev:backend": "cd backend && npm run dev",
+    "build": "cd frontend && npm run build",
+    "start": "cd backend && npm start"
+  },
+  "devDependencies": {}
+}

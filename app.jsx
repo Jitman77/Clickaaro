@@ -3,38 +3,63 @@ const { Engine, Render, Runner, Bodies, World, Events, Vector } = Matter;
 
 const Navbar = ({ onLoginClick, user, onLogout }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const menuToggleRef = useRef(null);
+    const firstLinkRef = useRef(null);
+
+    useEffect(() => {
+        if (isMenuOpen && firstLinkRef.current && window.innerWidth <= 992) {
+            firstLinkRef.current.focus();
+        }
+    }, [isMenuOpen]);
+
+    const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
+    const handleMenuKeyDown = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggleMenu();
+        }
+    };
 
     return (
-        <nav className={`navbar ${isMenuOpen ? 'menu-open' : ''}`}>
-            <div className="logo" onClick={() => window.location.href = '#'}>
-                <img src="assets/logo.png" alt="Clickaaro Logo" className="nav-logo" />
+        <nav className={`navbar ${isMenuOpen ? 'menu-open' : ''}`} aria-label="Main navigation">
+            <a href="#hero" className="logo" onClick={() => { setIsMenuOpen(false); }} style={{ textDecoration: 'none' }}>
+                <img src="assets/logo.png" alt="Clickaaro Digital Marketing Agency logo" className="nav-logo" />
                 Clickaaro
-            </div>
+            </a>
             
-            <div className={`nav-links ${isMenuOpen ? 'active' : ''}`}>
-                <a href="#hero" onClick={() => setIsMenuOpen(false)}>Home</a>
-                <a href="#services" onClick={() => setIsMenuOpen(false)}>Services</a>
-                <a href="#results" onClick={() => setIsMenuOpen(false)}>Results</a>
-                <a href="#portfolio" onClick={() => setIsMenuOpen(false)}>Portfolio</a>
-                <a href="#about" onClick={() => setIsMenuOpen(false)}>About</a>
+            <div className={`nav-links ${isMenuOpen ? 'active' : ''}`} role="menu">
+                <a href="#hero" onClick={() => setIsMenuOpen(false)} role="menuitem" ref={firstLinkRef} tabIndex={isMenuOpen || window.innerWidth > 992 ? 0 : -1}>Home</a>
+                <a href="#services" onClick={() => setIsMenuOpen(false)} role="menuitem" tabIndex={isMenuOpen || window.innerWidth > 992 ? 0 : -1}>Services</a>
+                <a href="#results" onClick={() => setIsMenuOpen(false)} role="menuitem" tabIndex={isMenuOpen || window.innerWidth > 992 ? 0 : -1}>Results</a>
+                <a href="#portfolio" onClick={() => setIsMenuOpen(false)} role="menuitem" tabIndex={isMenuOpen || window.innerWidth > 992 ? 0 : -1}>Portfolio</a>
+                <a href="#about" onClick={() => setIsMenuOpen(false)} role="menuitem" tabIndex={isMenuOpen || window.innerWidth > 992 ? 0 : -1}>About</a>
                 {user ? (
                     <React.Fragment>
                         <span className="user-greeting">Hi, {user.name}</span>
-                        <a href="#" className="btn-outline" onClick={(e) => { e.preventDefault(); onLogout(); setIsMenuOpen(false); }}>Logout</a>
+                        <a href="#" className="btn-outline" onClick={(e) => { e.preventDefault(); onLogout(); setIsMenuOpen(false); }} role="menuitem" tabIndex={isMenuOpen || window.innerWidth > 992 ? 0 : -1}>Logout</a>
                     </React.Fragment>
                 ) : (
                     <React.Fragment>
-                        <a href="#contact-details" className="btn-outline contact-btn" onClick={() => setIsMenuOpen(false)}>Contact Us</a>
-                        <a href="#" className="login-link" onClick={(e) => { e.preventDefault(); onLoginClick(); setIsMenuOpen(false); }}>Login</a>
+                        <a href="#contact-details" className="btn-outline contact-btn" onClick={() => setIsMenuOpen(false)} role="menuitem" tabIndex={isMenuOpen || window.innerWidth > 992 ? 0 : -1}>Contact Us</a>
+                        <a href="#" className="login-link" onClick={(e) => { e.preventDefault(); onLoginClick(); setIsMenuOpen(false); }} role="menuitem" tabIndex={isMenuOpen || window.innerWidth > 992 ? 0 : -1}>Login</a>
                     </React.Fragment>
                 )}
             </div>
 
-            <div className="menu-toggle" onClick={() => setIsMenuOpen(!isMenuOpen)}>
+            <button
+                type="button"
+                className="menu-toggle"
+                onClick={toggleMenu}
+                onKeyDown={handleMenuKeyDown}
+                ref={menuToggleRef}
+                aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                aria-expanded={isMenuOpen}
+                aria-controls="mobile-menu"
+            >
                 <div className="bar"></div>
                 <div className="bar"></div>
                 <div className="bar"></div>
-            </div>
+            </button>
         </nav>
     );
 };
@@ -46,6 +71,58 @@ const LoginModal = ({ isOpen, onClose, onLogin }) => {
     const [password, setPassword] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [authMessage, setAuthMessage] = useState(null);
+    const modalRef = useRef(null);
+    const previouslyFocusedRef = useRef(null);
+    const firstFocusableRef = useRef(null);
+    const closeBtnRef = useRef(null);
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        previouslyFocusedRef.current = document.activeElement;
+
+        const timer = setTimeout(() => {
+            if (firstFocusableRef.current) {
+                firstFocusableRef.current.focus();
+            } else if (closeBtnRef.current) {
+                closeBtnRef.current.focus();
+            }
+        }, 50);
+
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                onClose();
+                return;
+            }
+            if (e.key === 'Tab' && modalRef.current) {
+                const focusable = modalRef.current.querySelectorAll(
+                    'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+                );
+                if (focusable.length === 0) return;
+                const first = focusable[0];
+                const last = focusable[focusable.length - 1];
+                if (e.shiftKey && document.activeElement === first) {
+                    e.preventDefault();
+                    last.focus();
+                } else if (!e.shiftKey && document.activeElement === last) {
+                    e.preventDefault();
+                    first.focus();
+                }
+            }
+        };
+
+        document.addEventListener('keydown', handleKeyDown);
+        document.body.style.overflow = 'hidden';
+
+        return () => {
+            clearTimeout(timer);
+            document.removeEventListener('keydown', handleKeyDown);
+            document.body.style.overflow = '';
+            if (previouslyFocusedRef.current && previouslyFocusedRef.current.focus) {
+                previouslyFocusedRef.current.focus();
+            }
+        };
+    }, [isOpen, onClose]);
 
     if (!isOpen) return null;
 
@@ -154,11 +231,27 @@ const LoginModal = ({ isOpen, onClose, onLogin }) => {
     };
 
     return (
-        <div className="modal-overlay" onClick={onClose}>
+        <div
+            className="modal-overlay"
+            onClick={onClose}
+            ref={modalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="login-modal-title"
+            aria-describedby="login-modal-desc"
+        >
             <div className="login-card" onClick={(e) => e.stopPropagation()}>
-                <button className="close-btn" onClick={onClose}>&times;</button>
-                <h2>{isSignup ? 'Create Account' : 'Welcome'} <span className="neon-text">{isSignup ? 'Now' : 'Explorer'}</span></h2>
-                <p>{isSignup ? 'Join the marketing revolution' : 'Launch your marketing dashboard'}</p>
+                <button
+                    type="button"
+                    className="close-btn"
+                    onClick={onClose}
+                    ref={closeBtnRef}
+                    aria-label="Close login dialog"
+                >&times;</button>
+                <h2 id="login-modal-title">
+                    {isSignup ? 'Create Account' : 'Welcome'} <span className="neon-text">{isSignup ? 'Now' : 'Explorer'}</span>
+                </h2>
+                <p id="login-modal-desc">{isSignup ? 'Join the marketing revolution' : 'Launch your marketing dashboard'}</p>
                 <form className="login-form" onSubmit={handleSubmit} noValidate>
                     {isSignup && (
                         <div className="input-field">
@@ -167,6 +260,7 @@ const LoginModal = ({ isOpen, onClose, onLogin }) => {
                                 placeholder="Full Name" 
                                 value={name}
                                 onChange={(e) => setName(e.target.value)}
+                                ref={firstFocusableRef}
                                 required 
                             />
                         </div>
@@ -177,6 +271,7 @@ const LoginModal = ({ isOpen, onClose, onLogin }) => {
                             placeholder="Email Address" 
                             value={email}
                             onChange={(e) => setEmail(e.target.value.replace(/\s+/g, '').toLowerCase())}
+                            ref={!isSignup ? firstFocusableRef : undefined}
                             required 
                         />
                     </div>
@@ -393,9 +488,9 @@ const Hero = () => {
                 <a href="#services" id="hero-cta" className="physics-element btn-primary neon-glow" data-type="rectangle">
                     Explore the Universe
                 </a>
-                <img src="assets/megaphone.png" id="icon-megaphone" className="physics-element floating-icon" data-type="circle" alt="Megaphone" />
-                <img src="assets/graph.png" id="icon-graph" className="physics-element floating-icon" data-type="rectangle" alt="Graph" />
-                <img src="assets/heart.png" id="icon-heart" className="physics-element floating-icon" data-type="circle" alt="Heart" />
+                <img src="assets/megaphone.png" id="icon-megaphone" className="physics-element floating-icon" data-type="circle" alt="Marketing megaphone icon representing social outreach and promotion" />
+                <img src="assets/graph.png" id="icon-graph" className="physics-element floating-icon" data-type="rectangle" alt="Growth chart icon representing measurable ROI and campaign performance" />
+                <img src="assets/heart.png" id="icon-heart" className="physics-element floating-icon" data-type="circle" alt="Heart icon representing customer engagement, brand love, and audience connection" />
             </div>
         </section>
     );
@@ -405,17 +500,349 @@ const Services = () => (
     <section className="services-section" id="services">
         <h2>Our <span className="neon-text-blue">Services</span></h2>
         <div className="services-grid">
-            <div className="service-card">
-                <h3>SEO Optimization</h3>
-                <p>Propel your visibility to the top of search galaxies.</p>
+            <div className="service-card branding-card-compact">
+                <div className="card-header-compact">
+                    <h3>Branding</h3>
+                    <i className="fas fa-crown neon-icon-small"></i>
+                </div>
+                <div className="branding-grid-compact">
+                    <div className="branding-item-compact" title="Logo Design">
+                        <i className="fas fa-pen-nib"></i>
+                        <span>Logo Design</span>
+                    </div>
+                    <div className="branding-item-compact" title="Brand Name & Tagline">
+                        <i className="fas fa-quote-left"></i>
+                        <span>Brand Name & Tagline</span>
+                    </div>
+                    <div className="branding-item-compact" title="Brand Story">
+                        <i className="fas fa-book-open"></i>
+                        <span>Brand Story</span>
+                    </div>
+                    <div className="branding-item-compact" title="Packaging Design">
+                        <i className="fas fa-box-open"></i>
+                        <span>Packaging Design</span>
+                    </div>
+                    <div className="branding-item-compact" title="Color & Font">
+                        <i className="fas fa-palette"></i>
+                        <span>Color & Font</span>
+                    </div>
+                    <div className="branding-item-compact" title="Brand Guidelines">
+                        <i className="fas fa-file-signature"></i>
+                        <span>Brand Guidelines</span>
+                    </div>
+                    <div className="branding-item-compact" title="Positioning">
+                        <i className="fas fa-bullseye"></i>
+                        <span>Positioning</span>
+                    </div>
+                </div>
             </div>
-            <div className="service-card">
-                <h3>PPC Campaigns</h3>
-                <p>Hyper-targeted ads that deliver astronomical ROI.</p>
+            <div className="service-card branding-card-compact">
+                <div className="card-header-compact">
+                    <h3>Graphic Design</h3>
+                    <i className="fas fa-paint-brush neon-icon-small"></i>
+                </div>
+                <div className="branding-grid-compact">
+                    <div className="branding-item-compact" title="Poster Design">
+                        <i className="fas fa-image"></i>
+                        <span>Poster Design</span>
+                    </div>
+                    <div className="branding-item-compact" title="Banner Design">
+                        <i className="fas fa-flag"></i>
+                        <span>Banner Design</span>
+                    </div>
+                    <div className="branding-item-compact" title="Visiting Card Design">
+                        <i className="fas fa-id-card"></i>
+                        <span>Visiting Card Design</span>
+                    </div>
+                </div>
             </div>
-            <div className="service-card">
-                <h3>Social Media</h3>
-                <p>Create gravity around your brand with stellar content.</p>
+            <div className="service-card branding-card-compact">
+                <div className="card-header-compact">
+                    <h3>Social Marketing</h3>
+                    <i className="fas fa-bullhorn neon-icon-small"></i>
+                </div>
+                <div className="branding-grid-compact">
+                    <div className="branding-item-compact" title="Post Design - Facebook, Instagram, Youtube">
+                        <i className="fas fa-image"></i>
+                        <span>Post Design</span>
+                    </div>
+                    <div className="branding-item-compact" title="Content Planning">
+                        <i className="fas fa-calendar-alt"></i>
+                        <span>Content Planning</span>
+                    </div>
+                    <div className="branding-item-compact" title="Ads - Facebook and Instagram">
+                        <i className="fas fa-ad"></i>
+                        <span>Ads Management</span>
+                    </div>
+                    <div className="branding-item-compact" title="Page Growth">
+                        <i className="fas fa-chart-line"></i>
+                        <span>Page Growth</span>
+                    </div>
+                    <div className="branding-item-compact" title="Engagement">
+                        <i className="fas fa-comments"></i>
+                        <span>Engagement</span>
+                    </div>
+                    <div className="branding-item-compact" title="Hashtag Strategy">
+                        <i className="fas fa-hashtag"></i>
+                        <span>Hashtag Strategy</span>
+                    </div>
+                    <div className="branding-item-compact" title="Community Management">
+                        <i className="fas fa-users"></i>
+                        <span>Community Mgmt</span>
+                    </div>
+                    <div className="branding-item-compact" title="Trending-Base Content (Reels, Memes)">
+                        <i className="fas fa-fire"></i>
+                        <span>Trending Content</span>
+                    </div>
+                </div>
+            </div>
+            <div className="service-card branding-card-compact">
+                <div className="card-header-compact">
+                    <h3>Video Editing & Content Creation</h3>
+                    <i className="fas fa-video neon-icon-small"></i>
+                </div>
+                <div className="branding-grid-compact">
+                    <div className="branding-item-compact" title="Reels">
+                        <i className="fas fa-film"></i>
+                        <span>Reels</span>
+                    </div>
+                    <div className="branding-item-compact" title="Youtube Shorts">
+                        <i className="fab fa-youtube"></i>
+                        <span>Youtube Shorts</span>
+                    </div>
+                    <div className="branding-item-compact" title="Cinematic Ads">
+                        <i className="fas fa-clapperboard"></i>
+                        <span>Cinematic Ads</span>
+                    </div>
+                    <div className="branding-item-compact" title="Product Video">
+                        <i className="fas fa-shopping-bag"></i>
+                        <span>Product Video</span>
+                    </div>
+                </div>
+            </div>
+            <div className="service-card branding-card-compact">
+                <div className="card-header-compact">
+                    <h3>Website Development</h3>
+                    <i className="fas fa-code neon-icon-small"></i>
+                </div>
+                <div className="branding-grid-compact">
+                    <div className="branding-item-compact" title="Business Website">
+                        <i className="fas fa-briefcase"></i>
+                        <span>Business Website</span>
+                    </div>
+                    <div className="branding-item-compact" title="E-commerce Site">
+                        <i className="fas fa-shopping-cart"></i>
+                        <span>E-commerce Site</span>
+                    </div>
+                    <div className="branding-item-compact" title="Landing Page">
+                        <i className="fas fa-file-alt"></i>
+                        <span>Landing Page</span>
+                    </div>
+                </div>
+            </div>
+            <div className="service-card branding-card-compact">
+                <div className="card-header-compact">
+                    <h3>Copy Writing</h3>
+                    <i className="fas fa-pen-fancy neon-icon-small"></i>
+                </div>
+                <div className="branding-grid-compact">
+                    <div className="branding-item-compact" title="Script writing">
+                        <i className="fas fa-scroll"></i>
+                        <span>Script Writing</span>
+                    </div>
+                    <div className="branding-item-compact" title="Product Description">
+                        <i className="fas fa-file-invoice"></i>
+                        <span>Product Description</span>
+                    </div>
+                    <div className="branding-item-compact" title="Caption">
+                        <i className="fas fa-comment-alt"></i>
+                        <span>Caption</span>
+                    </div>
+                    <div className="branding-item-compact" title="Ads copy">
+                        <i className="fas fa-ad"></i>
+                        <span>Ads Copy</span>
+                    </div>
+                    <div className="branding-item-compact" title="Website Content">
+                        <i className="fas fa-file-code"></i>
+                        <span>Website Content</span>
+                    </div>
+                </div>
+            </div>
+            <div className="service-card branding-card-compact">
+                <div className="card-header-compact">
+                    <h3>Influencer Marketing</h3>
+                    <i className="fas fa-user-friends neon-icon-small"></i>
+                </div>
+                <div className="branding-grid-compact">
+                    <div className="branding-item-compact" title="Insta Influencer">
+                        <i className="fab fa-instagram"></i>
+                        <span>Insta Influencer</span>
+                    </div>
+                    <div className="branding-item-compact" title="Youtube Creator">
+                        <i className="fab fa-youtube"></i>
+                        <span>Youtube Creator</span>
+                    </div>
+                    <div className="branding-item-compact" title="Facebook Creator">
+                        <i className="fab fa-facebook"></i>
+                        <span>Facebook Creator</span>
+                    </div>
+                    <div className="branding-item-compact" title="Local Page Promotion">
+                        <i className="fas fa-map-marker-alt"></i>
+                        <span>Local Page Promotion</span>
+                    </div>
+                </div>
+            </div>
+            <div className="service-card branding-card-compact">
+                <div className="card-header-compact">
+                    <h3>E-Commerce Management</h3>
+                    <i className="fas fa-store neon-icon-small"></i>
+                </div>
+                <div className="branding-grid-compact">
+                    <div className="branding-item-compact" title="Product update">
+                        <i className="fas fa-sync-alt"></i>
+                        <span>Product Update</span>
+                    </div>
+                    <div className="branding-item-compact" title="Order Manage">
+                        <i className="fas fa-shipping-fast"></i>
+                        <span>Order Manage</span>
+                    </div>
+                    <div className="branding-item-compact" title="Customer Support">
+                        <i className="fas fa-headset"></i>
+                        <span>Customer Support</span>
+                    </div>
+                    <div className="branding-item-compact" title="Payout System">
+                        <i className="fas fa-money-bill-wave"></i>
+                        <span>Payout System</span>
+                    </div>
+                </div>
+            </div>
+            <div className="service-card branding-card-compact">
+                <div className="card-header-compact">
+                    <h3>WhatsApp Marketing</h3>
+                    <i className="fab fa-whatsapp neon-icon-small"></i>
+                </div>
+                <div className="branding-grid-compact">
+                    <div className="branding-item-compact" title="Broadcast">
+                        <i className="fas fa-broadcast-tower"></i>
+                        <span>Broadcast</span>
+                    </div>
+                    <div className="branding-item-compact" title="Offer Promotion">
+                        <i className="fas fa-percent"></i>
+                        <span>Offer Promotion</span>
+                    </div>
+                    <div className="branding-item-compact" title="Bulk Manage">
+                        <i className="fas fa-users-cog"></i>
+                        <span>Bulk Manage</span>
+                    </div>
+                    <div className="branding-item-compact" title="Auto Reply Setup">
+                        <i className="fas fa-robot"></i>
+                        <span>Auto Reply Setup</span>
+                    </div>
+                </div>
+            </div>
+            <div className="service-card branding-card-compact">
+                <div className="card-header-compact">
+                    <h3>Marketing Strategy & Planning</h3>
+                    <i className="fas fa-chess neon-icon-small"></i>
+                </div>
+                <div className="branding-grid-compact">
+                    <div className="branding-item-compact" title="Fix Target Audience">
+                        <i className="fas fa-bullseye"></i>
+                        <span>Fix Target Audience</span>
+                    </div>
+                    <div className="branding-item-compact" title="Budget Planning">
+                        <i className="fas fa-calculator"></i>
+                        <span>Budget Planning</span>
+                    </div>
+                    <div className="branding-item-compact" title="Campaign plan">
+                        <i className="fas fa-calendar-check"></i>
+                        <span>Campaign Plan</span>
+                    </div>
+                    <div className="branding-item-compact" title="Growth Stratergy">
+                        <i className="fas fa-rocket"></i>
+                        <span>Growth Strategy</span>
+                    </div>
+                </div>
+            </div>
+            <div className="service-card branding-card-compact">
+                <div className="card-header-compact">
+                    <h3>Offline Marketing</h3>
+                    <i className="fas fa-store-alt neon-icon-small"></i>
+                </div>
+                <div className="branding-grid-compact">
+                    <div className="branding-item-compact" title="Flex">
+                        <i className="fas fa-flag"></i>
+                        <span>Flex</span>
+                    </div>
+                    <div className="branding-item-compact" title="Hoarding">
+                        <i className="fas fa-sign"></i>
+                        <span>Hoarding</span>
+                    </div>
+                    <div className="branding-item-compact" title="Pamphlet">
+                        <i className="fas fa-file"></i>
+                        <span>Pamphlet</span>
+                    </div>
+                    <div className="branding-item-compact" title="Local Promotion">
+                        <i className="fas fa-map-marked-alt"></i>
+                        <span>Local Promotion</span>
+                    </div>
+                </div>
+            </div>
+            <div className="service-card branding-card-compact">
+                <div className="card-header-compact">
+                    <h3>Marketing Automation</h3>
+                    <i className="fas fa-robot neon-icon-small"></i>
+                </div>
+                <div className="branding-grid-compact">
+                    <div className="branding-item-compact" title="Auto Email">
+                        <i className="fas fa-envelope"></i>
+                        <span>Auto Email</span>
+                    </div>
+                    <div className="branding-item-compact" title="Auto Whatsapp reply">
+                        <i className="fab fa-whatsapp"></i>
+                        <span>Auto Whatsapp Reply</span>
+                    </div>
+                    <div className="branding-item-compact" title="Chatbot">
+                        <i className="fas fa-robot"></i>
+                        <span>Chatbot</span>
+                    </div>
+                </div>
+            </div>
+            <div className="service-card branding-card-compact">
+                <div className="card-header-compact">
+                    <h3>Lead Generation</h3>
+                    <i className="fas fa-hand-pointer neon-icon-small"></i>
+                </div>
+                <div className="branding-grid-compact">
+                    <div className="branding-item-compact" title="Whatsapp Leads">
+                        <i className="fab fa-whatsapp"></i>
+                        <span>Whatsapp Leads</span>
+                    </div>
+                    <div className="branding-item-compact" title="Form Fill">
+                        <i className="fas fa-file-contract"></i>
+                        <span>Form Fill</span>
+                    </div>
+                    <div className="branding-item-compact" title="Call Enquiry">
+                        <i className="fas fa-phone-alt"></i>
+                        <span>Call Enquiry</span>
+                    </div>
+                </div>
+            </div>
+            <div className="service-card branding-card-compact">
+                <div className="card-header-compact">
+                    <h3>Performance Marketing</h3>
+                    <i className="fas fa-chart-bar neon-icon-small"></i>
+                </div>
+                <div className="branding-grid-compact">
+                    <div className="branding-item-compact" title="Meta Ads">
+                        <i className="fab fa-facebook"></i>
+                        <span>Meta Ads</span>
+                    </div>
+                    <div className="branding-item-compact" title="ROI (comming soon)">
+                        <i className="fas fa-chart-line"></i>
+                        <span>ROI (Coming Soon)</span>
+                    </div>
+                </div>
             </div>
         </div>
     </section>
@@ -427,7 +854,7 @@ const Portfolio = () => (
         <div className="portfolio-grid">
             <div className="portfolio-card glass-card">
                 <div className="portfolio-img-wrapper">
-                    <img src="assets/portfolio_real_estate.png" alt="NexGen Real Estate" />
+                    <img src="assets/portfolio_real_estate.png" alt="NexGen Real Estate case study: AI-driven property valuation and SEO dominance project" loading="lazy" decoding="async" />
                 </div>
                 <div className="portfolio-info">
                     <h3>NexGen Real Estate</h3>
@@ -437,7 +864,7 @@ const Portfolio = () => (
             </div>
             <div className="portfolio-card glass-card">
                 <div className="portfolio-img-wrapper">
-                    <img src="assets/portfolio_fashion.png" alt="Aero Fashion" />
+                    <img src="assets/portfolio_fashion.png" alt="Aero Fashion case study: cross-platform PPC campaign achieving 7.8x return on ad spend" loading="lazy" decoding="async" />
                 </div>
                 <div className="portfolio-info">
                     <h3>Aero Fashion</h3>
@@ -545,24 +972,24 @@ const ContactSection = ({ user, onLoginClick }) => {
             <div className="contact-highlight-container">
                 <div className="info-card glass-card">
                     <div className="info-header">
-                        <img src="assets/logo.png" alt="Clickaaro Logo" className="info-logo" />
+                        <img src="assets/logo.png" alt="Clickaaro Digital Marketing Agency circular logo" className="info-logo" loading="lazy" decoding="async" />
                         <span className="brand-name">Clickaaro</span>
                     </div>
                     <div className="highlight-tag">START TODAY</div>
-                    <h3>Design, Innovation and Growth</h3>
+                    <h2>Design, Innovation and Growth</h2>
                     <div className="contact-details">
                         <p>📞 <strong>Phone:</strong> +91-7908755843</p>
                         <p>📧 <strong>Gmail:</strong> clickaro30@gmail.com</p>
                         <p>📍 <strong>Address:</strong> English Bazar, Malda, West Bengal - 732101</p>
                     </div>
                     <div className="social-follow">
-                        <h4>Follow us</h4>
+                        <h3>Follow us</h3>
                         <div className="social-row">
                             <a href="https://www.facebook.com" target="_blank" rel="noopener noreferrer" title="Facebook">
-                                <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+                                <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
                             </a>
                             <a href="https://www.instagram.com/clickaaro/" target="_blank" rel="noopener noreferrer" title="Instagram">
-                                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
+                                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
                             </a>
                         </div>
                     </div>
@@ -617,6 +1044,10 @@ const Chatbot = () => {
     const [messages, setMessages] = useState([
         { type: 'bot', text: 'Hi! I am Clickaaro AI. How can I help you today?', timestamp: new Date().toLocaleString() }
     ]);
+    const chatWindowRef = useRef(null);
+    const inputRef = useRef(null);
+    const toggleBtnRef = useRef(null);
+    const closeBtnRef = useRef(null);
 
     useEffect(() => {
         if (messages.length > 1) {
@@ -630,6 +1061,28 @@ const Chatbot = () => {
             localStorage.setItem('chatHistory', JSON.stringify(chatHistory));
         }
     }, [messages, sessionId]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        const timer = setTimeout(() => {
+            if (inputRef.current) inputRef.current.focus();
+        }, 50);
+
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                setIsOpen(false);
+                if (toggleBtnRef.current) toggleBtnRef.current.focus();
+            }
+        };
+
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            clearTimeout(timer);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [isOpen]);
+
     const [input, setInput] = useState('');
     const [knowledgeBase, setKnowledgeBase] = useState({
         'name': 'Clickaaro',
@@ -718,13 +1171,26 @@ const Chatbot = () => {
 
     return (
         <div className={`chatbot-container ${isOpen ? 'open' : ''}`}>
-            <div className="chatbot-window glass-card">
+            <div
+                className="chatbot-window glass-card"
+                ref={chatWindowRef}
+                role="dialog"
+                aria-modal="false"
+                aria-labelledby="chatbot-title"
+                aria-hidden={!isOpen}
+            >
                 <div className="chatbot-header">
-                    <img src="assets/logo.png" alt="Bot Logo" className="bot-logo-small" />
-                    <span>Clickaaro AI</span>
-                    <button className="close-chat" onClick={() => setIsOpen(false)}>&times;</button>
+                    <img src="assets/logo.png" alt="Clickaaro AI chatbot avatar" className="bot-logo-small" loading="lazy" decoding="async" />
+                    <span id="chatbot-title">Clickaaro AI</span>
+                    <button
+                        type="button"
+                        className="close-chat"
+                        onClick={() => { setIsOpen(false); if (toggleBtnRef.current) toggleBtnRef.current.focus(); }}
+                        ref={closeBtnRef}
+                        aria-label="Close chatbot conversation"
+                    >&times;</button>
                 </div>
-                <div className="chatbot-messages">
+                <div className="chatbot-messages" role="log" aria-live="polite" aria-label="Chat messages">
                     {messages.map((m, i) => (
                         <div key={i} className={`message ${m.type}`}>
                             {m.text}
@@ -733,17 +1199,26 @@ const Chatbot = () => {
                     <div ref={messagesEndRef} />
                 </div>
                 <form className="chatbot-input" onSubmit={handleSend}>
-                    <input 
-                        type="text" 
-                        placeholder="Type a message..." 
+                    <input
+                        type="text"
+                        placeholder="Type a message..."
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
+                        ref={inputRef}
+                        aria-label="Send message to chatbot"
                     />
-                    <button type="submit"><i className="fas fa-paper-plane"></i></button>
+                    <button type="submit" aria-label="Send message"><i className="fas fa-paper-plane" aria-hidden="true"></i></button>
                 </form>
             </div>
-            <button className="chatbot-btn neon-glow" onClick={() => setIsOpen(!isOpen)}>
-                <i className="fas fa-robot"></i> <span>Chat with AI</span>
+            <button
+                type="button"
+                className="chatbot-btn neon-glow"
+                onClick={() => setIsOpen(!isOpen)}
+                ref={toggleBtnRef}
+                aria-expanded={isOpen}
+                aria-label={isOpen ? 'Close Clickaaro AI chatbot' : 'Open Clickaaro AI chatbot assistant'}
+            >
+                <i className="fas fa-robot" aria-hidden="true"></i> <span>Chat with AI</span>
             </button>
         </div>
     );
@@ -776,7 +1251,7 @@ const Footer = ({ user, onLoginClick }) => (
             </div>
             
             <div className="footer-col">
-                <h4>Services</h4>
+                <h3>Services</h3>
                 <ul>
                     <li><a href="#services">SEO Optimization</a></li>
                     <li><a href="#services">PPC Campaigns</a></li>
@@ -786,7 +1261,7 @@ const Footer = ({ user, onLoginClick }) => (
             </div>
             
             <div className="footer-col">
-                <h4>Resources</h4>
+                <h3>Resources</h3>
                 <ul>
                     <li><a href="#">Case Studies</a></li>
                     <li><a href="#">Gravity Guide</a></li>
@@ -796,7 +1271,7 @@ const Footer = ({ user, onLoginClick }) => (
             </div>
             
             <div className="footer-col contact-form-col">
-                <h4>Ready to Launch?</h4>
+                <h3>Ready to Launch?</h3>
                 <form className="contact-form" onSubmit={(e) => { 
                     e.preventDefault(); 
                     if (!user) {
@@ -867,7 +1342,7 @@ const AdminPanel = ({ onLogout }) => {
     return (
         <div className="admin-panel">
             <div className="admin-header">
-                <h2>Admin <span className="neon-text">Panel</span></h2>
+                <h1>Admin <span className="neon-text">Panel</span></h1>
                 <div className="admin-nav">
                     <button 
                         className={activePage === 'requests' ? 'active' : ''} 
@@ -891,7 +1366,7 @@ const AdminPanel = ({ onLogout }) => {
                         proposals.map(p => (
                             <div key={p.id} className="proposal-card">
                                 <div className="card-header">
-                                    <h4>Request from {p.name}</h4>
+                                    <h2>Request from {p.name}</h2>
                                     <span className="timestamp">{p.timestamp}</span>
                                 </div>
                                 <div className="proposal-details">
@@ -911,7 +1386,7 @@ const AdminPanel = ({ onLogout }) => {
                             .map(session => (
                             <div key={session.id} className="chat-session-card">
                                 <div className="card-header">
-                                    <h4>Session: {session.id}</h4>
+                                    <h2>Session: {session.id}</h2>
                                     <span className="timestamp">Last Active: {session.lastUpdated}</span>
                                 </div>
                                 <div className="chat-history-viewer">
