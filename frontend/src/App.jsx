@@ -27,14 +27,161 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+const NeonLoader = ({ variant = 'dot' }) =>
+  variant === 'bar' ? (
+    <span className="neon-loader neon-loader-bar" aria-hidden="true"><span /></span>
+  ) : (
+    <span className="neon-loader neon-loader-dot" aria-hidden="true" />
+  );
+
+const ScrollProgressBar = () => {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const updateProgress = () => {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      setProgress(docHeight > 0 ? Math.min((scrollTop / docHeight) * 100, 100) : 0);
+    };
+
+    updateProgress();
+    window.addEventListener('scroll', updateProgress, { passive: true });
+    window.addEventListener('resize', updateProgress);
+    return () => {
+      window.removeEventListener('scroll', updateProgress);
+      window.removeEventListener('resize', updateProgress);
+    };
+  }, []);
+
+  return (
+    <div className="scroll-progress-track" aria-hidden="true">
+      <div className="scroll-progress-fill" style={{ transform: `scaleX(${progress / 100})` }} />
+    </div>
+  );
+};
+
+const AnimatedCounter = ({ end, suffix, decimals = 0, className = '' }) => {
+  const ref = useRef(null);
+  const hasRun = useRef(false);
+  const [display, setDisplay] = useState(() =>
+    decimals > 0 ? `0.${'0'.repeat(decimals)}${suffix}` : `0${suffix}`
+  );
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+
+    const formatValue = (val) =>
+      decimals > 0 ? `${val.toFixed(decimals)}${suffix}` : `${Math.round(val)}${suffix}`;
+
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) {
+      setDisplay(formatValue(end));
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting || hasRun.current) return;
+        hasRun.current = true;
+
+        const duration = 1800;
+        let startTime = null;
+
+        const tick = (timestamp) => {
+          if (!startTime) startTime = timestamp;
+          const progress = Math.min((timestamp - startTime) / duration, 1);
+          const eased = 1 - Math.pow(1 - progress, 3);
+          setDisplay(formatValue(end * eased));
+          if (progress < 1) requestAnimationFrame(tick);
+        };
+
+        requestAnimationFrame(tick);
+      },
+      { threshold: 0.35 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [end, suffix, decimals]);
+
+  return (
+    <div ref={ref} className={`result-value ${className}`}>
+      {display}
+    </div>
+  );
+};
+
+const PORTFOLIO_ITEMS = [
+  {
+    id: 'real-estate',
+    image: '/assets/portfolio_real_estate.png',
+    alt: 'NexGen Real Estate case study: AI-driven property valuation and SEO dominance project',
+    title: 'NexGen Real Estate',
+    description: 'AI-driven property valuation & SEO dominance.',
+    tag: 'Web Design & SEO',
+    placeholder: false,
+  },
+  {
+    id: 'fashion',
+    image: '/assets/portfolio_fashion.png',
+    alt: 'Aero Fashion case study: cross-platform PPC campaign achieving 7.8x return on ad spend',
+    title: 'Aero Fashion',
+    description: 'Cross-platform PPC campaign resulting in 7.8x ROAS.',
+    tag: 'Paid Ads',
+    placeholder: false,
+  },
+  {
+    id: 'technova',
+    image: null,
+    alt: '',
+    title: 'TechNova Branding',
+    description: 'Future-proof social identity & brand strategy.',
+    tag: 'Branding',
+    placeholder: true,
+  },
+];
+
 const Navbar = ({ onLoginClick, user, onLogout }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const firstLinkRef = useRef(null);
+  const menuToggleRef = useRef(null);
+  const navLinksRef = useRef(null);
 
   useEffect(() => {
     if (isMenuOpen && firstLinkRef.current && window.innerWidth <= 992) {
       firstLinkRef.current.focus();
     }
+  }, [isMenuOpen]);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsMenuOpen(false);
+        menuToggleRef.current?.focus();
+        return;
+      }
+      if (e.key === 'Tab' && navLinksRef.current && window.innerWidth <= 992) {
+        const focusable = navLinksRef.current.querySelectorAll(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isMenuOpen]);
 
   const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
@@ -52,7 +199,7 @@ const Navbar = ({ onLoginClick, user, onLogout }) => {
         Clickaaro
       </a>
       
-      <div className={`nav-links ${isMenuOpen ? 'active' : ''}`} role="menu">
+      <div id="main-nav-links" className={`nav-links ${isMenuOpen ? 'active' : ''}`} role="menu" ref={navLinksRef}>
         <a href="#hero" onClick={() => setIsMenuOpen(false)} role="menuitem" ref={firstLinkRef} tabIndex={isMenuOpen || window.innerWidth > 992 ? 0 : -1}>Home</a>
         <a href="#services" onClick={() => setIsMenuOpen(false)} role="menuitem" tabIndex={isMenuOpen || window.innerWidth > 992 ? 0 : -1}>Services</a>
         <a href="#results" onClick={() => setIsMenuOpen(false)} role="menuitem" tabIndex={isMenuOpen || window.innerWidth > 992 ? 0 : -1}>Results</a>
@@ -76,8 +223,10 @@ const Navbar = ({ onLoginClick, user, onLogout }) => {
         className="menu-toggle"
         onClick={toggleMenu}
         onKeyDown={handleMenuKeyDown}
+        ref={menuToggleRef}
         aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
         aria-expanded={isMenuOpen}
+        aria-controls="main-nav-links"
       >
         <div className="bar"></div>
         <div className="bar"></div>
@@ -93,7 +242,8 @@ const LoginModal = ({ isOpen, onClose, onLogin }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [authMessage, setAuthMessage] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState('');
   const modalRef = useRef(null);
   const previouslyFocusedRef = useRef(null);
   const firstFocusableRef = useRef(null);
@@ -104,10 +254,20 @@ const LoginModal = ({ isOpen, onClose, onLogin }) => {
       setName('');
       setEmail('');
       setPassword('');
-      setAuthMessage(null);
+      setFieldErrors({});
+      setFormError('');
       setIsLoading(false);
     }
   }, [isOpen]);
+
+  const clearFieldError = (field) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -180,36 +340,31 @@ const LoginModal = ({ isOpen, onClose, onLogin }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setAuthMessage(null);
+    setFieldErrors({});
+    setFormError('');
 
     const normalizedEmail = email.trim().toLowerCase();
-
-    if (!normalizedEmail) {
-      setAuthMessage({ type: 'error', text: 'Please enter your Gmail address.' });
-      return;
-    }
+    const errors = {};
 
     if (isSignup && !name.trim()) {
-      setAuthMessage({ type: 'error', text: 'Please enter your full name.' });
-      return;
+      errors.name = 'Enter your full name.';
+    }
+
+    if (!normalizedEmail) {
+      errors.email = 'Enter your email address.';
+    } else if (!isGmailAddress(normalizedEmail)) {
+      errors.email = 'Enter a valid Gmail address (example@gmail.com).';
     }
 
     if (!password) {
-      setAuthMessage({ type: 'error', text: 'Please enter your password.' });
-      return;
+      errors.password = 'Enter your password.';
+    } else if (isSignup && getPasswordStrength(password).score < 5) {
+      errors.password = 'Use 8+ characters with uppercase, lowercase, a number, and a special character.';
     }
 
-    if (!isGmailAddress(normalizedEmail)) {
-      setAuthMessage({ type: 'error', text: 'Please use a valid Gmail address (example@gmail.com).' });
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
       return;
-    }
-
-    if (isSignup) {
-      const { score } = getPasswordStrength(password);
-      if (score < 5) {
-        setAuthMessage({ type: 'error', text: 'Use a strong password: 8+ chars with uppercase, lowercase, number, and special character.' });
-        return;
-      }
     }
 
     setIsLoading(true);
@@ -237,8 +392,14 @@ const LoginModal = ({ isOpen, onClose, onLogin }) => {
       }
     } catch (error) {
       setIsLoading(false);
-      const msg = error?.response?.data?.message || error.message || 'Something went wrong.';
-      setAuthMessage({ type: 'error', text: msg });
+      const msg = error?.response?.data?.message || error.message || 'Something went wrong. Please try again.';
+      if (/email|gmail|user/i.test(msg)) {
+        setFieldErrors({ email: msg });
+      } else if (/password/i.test(msg)) {
+        setFieldErrors({ password: msg });
+      } else {
+        setFormError(msg);
+      }
     }
   };
 
@@ -266,36 +427,45 @@ const LoginModal = ({ isOpen, onClose, onLogin }) => {
         <p id="login-modal-desc">{isSignup ? 'Join the marketing revolution' : 'Launch your marketing dashboard'}</p>
         <form className="login-form" onSubmit={handleSubmit} noValidate>
           {isSignup && (
-            <div className="input-field">
+            <div className={`input-field ${fieldErrors.name ? 'has-error' : ''}`}>
               <input
                 type="text"
                 placeholder="Full Name"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => { setName(e.target.value); clearFieldError('name'); }}
                 ref={firstFocusableRef}
+                aria-invalid={!!fieldErrors.name}
+                aria-describedby={fieldErrors.name ? 'login-name-error' : undefined}
                 required
               />
+              {fieldErrors.name && <p className="field-error" id="login-name-error" role="alert">{fieldErrors.name}</p>}
             </div>
           )}
-          <div className="input-field">
+          <div className={`input-field ${fieldErrors.email ? 'has-error' : ''}`}>
             <input
               type="email"
               placeholder="Email Address"
               value={email}
-              onChange={(e) => setEmail(e.target.value.replace(/\s+/g, '').toLowerCase())}
+              onChange={(e) => { setEmail(e.target.value.replace(/\s+/g, '').toLowerCase()); clearFieldError('email'); }}
               ref={!isSignup ? firstFocusableRef : undefined}
+              aria-invalid={!!fieldErrors.email}
+              aria-describedby={fieldErrors.email ? 'login-email-error' : undefined}
               required
             />
+            {fieldErrors.email && <p className="field-error" id="login-email-error" role="alert">{fieldErrors.email}</p>}
           </div>
-          <div className="input-field">
+          <div className={`input-field ${fieldErrors.password ? 'has-error' : ''}`}>
             <input 
               type="password" 
               placeholder="Password" 
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => { setPassword(e.target.value); clearFieldError('password'); }}
               minLength={isSignup ? 8 : undefined}
+              aria-invalid={!!fieldErrors.password}
+              aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
               required 
             />
+            {fieldErrors.password && <p className="field-error" id="login-password-error" role="alert">{fieldErrors.password}</p>}
           </div>
           {isSignup && (
             <div className="password-strength">
@@ -311,24 +481,37 @@ const LoginModal = ({ isOpen, onClose, onLogin }) => {
               </div>
             </div>
           )}
-          {authMessage && (
-            <div className={`auth-message ${authMessage.type}`}>
-              {authMessage.text}
+          {formError && (
+            <div className="auth-message error" role="alert">
+              {formError}
             </div>
           )}
           <button type="submit" className="btn-primary neon-glow" disabled={isLoading}>
-            {isLoading ? <span className="loader"></span> : (isSignup ? 'Create Account' : 'Launch Account')}
+            {isLoading ? <NeonLoader /> : (isSignup ? 'Create Account' : 'Launch Account')}
           </button>
         </form>
         <div className="form-footer">
           <p>
             {isSignup ? 'Already have an account?' : 'New to the galaxy?'} 
-            <a href="#" onClick={(e) => { 
-              e.preventDefault(); 
-              setIsSignup(!isSignup); 
-              setAuthMessage(null);
-              setPassword('');
-            }}>
+            <a
+              href="#"
+              onClick={(e) => {
+                e.preventDefault();
+                setIsSignup(!isSignup);
+                setFieldErrors({});
+                setFormError('');
+                setPassword('');
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setIsSignup(!isSignup);
+                  setFieldErrors({});
+                  setFormError('');
+                  setPassword('');
+                }
+              }}
+            >
               {isSignup ? ' Sign In' : ' Create Account'}
             </a>
           </p>
@@ -345,10 +528,23 @@ const Hero = () => {
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+
+    const domElements = container.querySelectorAll('.physics-element');
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isMobile = window.innerWidth <= 768;
+    const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
+
+    if (prefersReducedMotion) {
+      domElements.forEach((el) => {
+        el.classList.add('loaded', 'physics-static');
+      });
+      return;
+    }
+
     const width = container.clientWidth;
     const height = container.clientHeight;
 
-    const { Engine, Render, Runner, Bodies, World, Events, Vector } = Matter;
+    const { Engine, Runner, Bodies, World, Events } = Matter;
 
     const engine = Engine.create();
     engine.world.gravity.y = 0;
@@ -362,10 +558,9 @@ const Hero = () => {
     const rightWall = Bodies.rectangle(width + 100, height / 2, 100, height * 2, wallOptions);
     World.add(engine.world, [ground, ceiling, leftWall, rightWall]);
 
-    const domElements = container.querySelectorAll('.physics-element');
     const bodiesMap = new Map();
-
-    const isMobile = window.innerWidth <= 768;
+    const useLitePhysics = isMobile || isCoarsePointer;
+    const randomForceChance = useLitePhysics ? 0.005 : 0.02;
 
     domElements.forEach((el, index) => {
       el.style.left = '0px';
@@ -376,19 +571,19 @@ const Hero = () => {
       const elHeight = rect.height;
       const type = el.getAttribute('data-type');
       
-      const radius = Math.min(width, height) / (isMobile ? 4 : 3);
+      const radius = Math.min(width, height) / (useLitePhysics ? 5 : 3);
       const angleSpan = (Math.PI * 2) / domElements.length;
       
       let x = width / 2 + Math.cos(angleSpan * index) * radius * (Math.random() * 0.5 + 0.5);
       let y = height / 2 + Math.sin(angleSpan * index) * radius * (Math.random() * 0.5 + 0.5);
 
-      const padding = isMobile ? 40 : 100;
+      const padding = useLitePhysics ? 30 : 100;
       x = Math.max(elWidth/2 + padding, Math.min(width - elWidth/2 - padding, x));
       y = Math.max(elHeight/2 + padding, Math.min(height - elHeight/2 - padding, y));
 
       const commonOptions = {
-        frictionAir: 0.015,
-        restitution: 0.7,
+        frictionAir: useLitePhysics ? 0.03 : 0.015,
+        restitution: useLitePhysics ? 0.5 : 0.7,
         density: type === 'circle' ? 0.001 : 0.003
       };
 
@@ -396,10 +591,10 @@ const Hero = () => {
         ? Bodies.circle(x, y, elWidth / 2, commonOptions)
         : Bodies.rectangle(x, y, elWidth, elHeight, { ...commonOptions, chamfer: { radius: 10 } });
       
-      Matter.Body.setAngularVelocity(body, (Math.random() - 0.5) * 0.02);
+      Matter.Body.setAngularVelocity(body, (Math.random() - 0.5) * (useLitePhysics ? 0.01 : 0.02));
       Matter.Body.setVelocity(body, {
-        x: (Math.random() - 0.5) * 2,
-        y: (Math.random() - 0.5) * 2
+        x: (Math.random() - 0.5) * (useLitePhysics ? 1 : 2),
+        y: (Math.random() - 0.5) * (useLitePhysics ? 1 : 2)
       });
 
       World.add(engine.world, body);
@@ -417,21 +612,23 @@ const Hero = () => {
       mousePosition.y = e.clientY - rect.top;
       isMouseOver = true;
     };
-    const handleMouseLeave = () => isMouseOver = false;
+    const handleMouseLeave = () => { isMouseOver = false; };
 
-    container.addEventListener('mousemove', handleMouseMove);
-    container.addEventListener('mouseleave', handleMouseLeave);
+    if (!useLitePhysics) {
+      container.addEventListener('mousemove', handleMouseMove);
+      container.addEventListener('mouseleave', handleMouseLeave);
+    }
 
     Events.on(engine, 'beforeUpdate', () => {
       bodiesMap.forEach(({ body }) => {
-        if (Math.random() < 0.02) {
+        if (Math.random() < randomForceChance) {
           Matter.Body.applyForce(body, body.position, {
             x: (Math.random() - 0.5) * 0.0003 * body.mass,
             y: (Math.random() - 0.5) * 0.0003 * body.mass
           });
         }
 
-        if (isMouseOver) {
+        if (!useLitePhysics && isMouseOver) {
           const dx = body.position.x - mousePosition.x;
           const dy = body.position.y - mousePosition.y;
           const distSq = dx*dx + dy*dy;
@@ -448,26 +645,33 @@ const Hero = () => {
         const centerX = width/2;
         const centerY = height/2;
         const distFromCenter = Math.sqrt(Math.pow(body.position.x - centerX, 2) + Math.pow(body.position.y - centerY, 2));
-        if(distFromCenter > Math.min(width, height) / 3) {
-             const centerForceMag = 0.000005 * body.mass;
-             const centerVector = Matter.Vector.normalise({ x: centerX - body.position.x, y: centerY - body.position.y });
-             Matter.Body.applyForce(body, body.position, Matter.Vector.mult(centerVector, centerForceMag));
+        if (distFromCenter > Math.min(width, height) / 3) {
+          const centerForceMag = (useLitePhysics ? 0.000003 : 0.000005) * body.mass;
+          const centerVector = Matter.Vector.normalise({ x: centerX - body.position.x, y: centerY - body.position.y });
+          Matter.Body.applyForce(body, body.position, Matter.Vector.mult(centerVector, centerForceMag));
         }
       });
     });
 
     let animationFrameId;
+    let frameCount = 0;
     const syncDOM = () => {
-      bodiesMap.forEach(({ body, width, height }, el) => {
-        const x = body.position.x - width / 2;
-        const y = body.position.y - height / 2;
-        const angle = body.angle;
-        el.style.transform = `translate(${x}px, ${y}px) rotate(${angle}rad)`;
-      });
+      frameCount += 1;
+      if (!useLitePhysics || frameCount % 2 === 0) {
+        bodiesMap.forEach(({ body, width: w, height: h }, el) => {
+          const x = body.position.x - w / 2;
+          const y = body.position.y - h / 2;
+          const angle = body.angle;
+          el.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${angle}rad)`;
+        });
+      }
       animationFrameId = requestAnimationFrame(syncDOM);
     };
 
     const runner = Runner.create();
+    if (useLitePhysics) {
+      runner.delta = 1000 / 30;
+    }
     Runner.run(runner, engine);
     syncDOM();
 
@@ -483,8 +687,10 @@ const Hero = () => {
 
     return () => {
       window.removeEventListener('resize', handleResize);
-      container.removeEventListener('mousemove', handleMouseMove);
-      container.removeEventListener('mouseleave', handleMouseLeave);
+      if (!useLitePhysics) {
+        container.removeEventListener('mousemove', handleMouseMove);
+        container.removeEventListener('mouseleave', handleMouseLeave);
+      }
       cancelAnimationFrame(animationFrameId);
       Runner.stop(runner);
       Engine.clear(engine);
@@ -493,6 +699,7 @@ const Hero = () => {
 
   return (
     <section className="hero-section" id="hero" ref={containerRef}>
+      <div className="hero-bg-grid" aria-hidden="true" />
       <div id="matter-container"></div>
       <div className="hero-content">
         <h1 id="hero-headline" className="physics-element" data-type="rectangle">
@@ -511,7 +718,7 @@ const Hero = () => {
 
 const Services = () => (
   <section className="services-section" id="services">
-    <h2>Our <span className="neon-text-blue">Services</span></h2>
+    <h2 className="section-title">Our <span className="neon-text-blue">Services</span></h2>
     <div className="services-grid">
       <div className="service-card branding-card-compact">
         <div className="card-header-compact">
@@ -621,7 +828,7 @@ const Services = () => (
           </div>
           <div className="branding-item-compact" title="Youtube Shorts">
             <i className="fab fa-youtube"></i>
-            <span>Youtube Shorts</span>
+            <span>YouTube Shorts</span>
           </div>
           <div className="branding-item-compact" title="Cinematic Ads">
             <i className="fas fa-clapperboard"></i>
@@ -693,7 +900,7 @@ const Services = () => (
           </div>
           <div className="branding-item-compact" title="Youtube Creator">
             <i className="fab fa-youtube"></i>
-            <span>Youtube Creator</span>
+            <span>YouTube Creator</span>
           </div>
           <div className="branding-item-compact" title="Facebook Creator">
             <i className="fab fa-facebook"></i>
@@ -771,7 +978,7 @@ const Services = () => (
             <i className="fas fa-calendar-check"></i>
             <span>Campaign Plan</span>
           </div>
-          <div className="branding-item-compact" title="Growth Stratergy">
+          <div className="branding-item-compact" title="Growth Strategy">
             <i className="fas fa-rocket"></i>
             <span>Growth Strategy</span>
           </div>
@@ -813,7 +1020,7 @@ const Services = () => (
           </div>
           <div className="branding-item-compact" title="Auto Whatsapp reply">
             <i className="fab fa-whatsapp"></i>
-            <span>Auto Whatsapp Reply</span>
+            <span>Auto WhatsApp Reply</span>
           </div>
           <div className="branding-item-compact" title="Chatbot">
             <i className="fas fa-robot"></i>
@@ -829,7 +1036,7 @@ const Services = () => (
         <div className="branding-grid-compact">
           <div className="branding-item-compact" title="Whatsapp Leads">
             <i className="fab fa-whatsapp"></i>
-            <span>Whatsapp Leads</span>
+            <span>WhatsApp Leads</span>
           </div>
           <div className="branding-item-compact" title="Form Fill">
             <i className="fas fa-file-contract"></i>
@@ -851,7 +1058,7 @@ const Services = () => (
             <i className="fab fa-facebook"></i>
             <span>Meta Ads</span>
           </div>
-          <div className="branding-item-compact" title="ROI (comming soon)">
+          <div className="branding-item-compact" title="ROI (coming soon)">
             <i className="fas fa-chart-line"></i>
             <span>ROI (Coming Soon)</span>
           </div>
@@ -865,39 +1072,31 @@ const Portfolio = () => (
   <section className="portfolio-section" id="portfolio">
     <h2 className="section-title">Case <span className="neon-text-pink">Studies</span></h2>
     <div className="portfolio-grid">
-      <div className="portfolio-card glass-card">
-        <div className="portfolio-img-wrapper">
-          <img src="/assets/portfolio_real_estate.png" alt="NexGen Real Estate case study: AI-driven property valuation and SEO dominance project" loading="lazy" decoding="async" />
-        </div>
-        <div className="portfolio-info">
-          <h3>NexGen Real Estate</h3>
-          <p>AI-driven property valuation & SEO dominance.</p>
-          <span className="tag">Web Design & SEO</span>
-        </div>
-      </div>
-      <div className="portfolio-card glass-card">
-        <div className="portfolio-img-wrapper">
-          <img src="/assets/portfolio_fashion.png" alt="Aero Fashion case study: cross-platform PPC campaign achieving 7.8x return on ad spend" loading="lazy" decoding="async" />
-        </div>
-        <div className="portfolio-info">
-          <h3>Aero Fashion</h3>
-          <p>Cross-platform PPC campaign resulting in 7.8x ROAS.</p>
-          <span className="tag">Paid Ads</span>
-        </div>
-      </div>
-      <div className="portfolio-card glass-card">
-        <div className="portfolio-img-wrapper portfolio-placeholder">
-          <div className="placeholder-content">
-            <i className="fas fa-rocket"></i>
-            <span>Coming Soon</span>
+      {PORTFOLIO_ITEMS.map((item) => (
+        <div key={item.id} className="portfolio-card glass-card">
+          <div className={`portfolio-img-wrapper${item.placeholder ? ' portfolio-placeholder' : ''}`}>
+            {item.placeholder ? (
+              <div className="placeholder-content">
+                <i className="fas fa-rocket"></i>
+                <span>Coming Soon</span>
+              </div>
+            ) : (
+              <>
+                <img src={item.image} alt={item.alt} loading="lazy" decoding="async" />
+                <div className="portfolio-overlay">
+                  <h3>{item.title}</h3>
+                  <a href="#portfolio" className="portfolio-case-link">View case study</a>
+                </div>
+              </>
+            )}
+          </div>
+          <div className="portfolio-info">
+            <h3>{item.title}</h3>
+            <p>{item.description}</p>
+            <span className="tag">{item.tag}</span>
           </div>
         </div>
-        <div className="portfolio-info">
-          <h3>TechNova Branding</h3>
-          <p>Future-proof social identity & brand strategy.</p>
-          <span className="tag">Branding</span>
-        </div>
-      </div>
+      ))}
     </div>
   </section>
 );
@@ -909,17 +1108,17 @@ const ResultsSection = () => (
       <div className="results-grid">
         <div className="result-card glass-card">
           <div className="result-icon blue-glow"><i className="fas fa-chart-line"></i></div>
-          <div className="result-value">300%</div>
+          <AnimatedCounter end={300} suffix="%" />
           <div className="result-label">Average ROI Growth</div>
         </div>
         <div className="result-card glass-card">
           <div className="result-icon pink-glow"><i className="fas fa-users"></i></div>
-          <div className="result-value">1.2M+</div>
+          <AnimatedCounter end={1.2} suffix="M+" decimals={1} />
           <div className="result-label">Reach per Campaign</div>
         </div>
         <div className="result-card glass-card">
           <div className="result-icon green-glow"><i className="fas fa-rocket"></i></div>
-          <div className="result-value">50k+</div>
+          <AnimatedCounter end={50} suffix="k+" className="result-value--green" />
           <div className="result-label">Qualified Leads Generated</div>
         </div>
       </div>
@@ -951,7 +1150,8 @@ const ContactSection = ({ user, onLoginClick }) => {
   const [goal, setGoal] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState('');
 
   useEffect(() => {
     if (user && !user.isAdmin) {
@@ -959,13 +1159,41 @@ const ContactSection = ({ user, onLoginClick }) => {
     }
   }, [user]);
 
+  const clearFieldError = (field) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setFieldErrors({});
+    setFormError('');
+
     if (!user) {
+      setFormError('Sign in to submit a proposal.');
       onLoginClick();
       return;
     }
-    setErrorMessage('');
+
+    const errors = {};
+    if (!name.trim()) {
+      errors.name = 'Enter your full name.';
+    }
+    if (!phone.trim()) {
+      errors.phone = 'Enter your phone number.';
+    } else if (!/^[+]?[0-9]{10,15}$/.test(phone)) {
+      errors.phone = 'Enter a valid phone number (10–15 digits).';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
+    }
+
     setIsLoading(true);
     try {
       await apiClient.post('/proposals', { name, phone, goal });
@@ -976,8 +1204,14 @@ const ContactSection = ({ user, onLoginClick }) => {
       setGoal('');
       setTimeout(() => setIsSubmitted(false), 3000);
     } catch (error) {
-      const msg = error?.response?.data?.message || error.message || 'Failed to send request.';
-      setErrorMessage(msg);
+      const msg = error?.response?.data?.message || error.message || 'Failed to send request. Please try again.';
+      if (/phone/i.test(msg)) {
+        setFieldErrors({ phone: msg });
+      } else if (/name/i.test(msg)) {
+        setFieldErrors({ name: msg });
+      } else {
+        setFormError(msg);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -1001,10 +1235,10 @@ const ContactSection = ({ user, onLoginClick }) => {
           <div className="social-follow">
             <h3>Follow us</h3>
             <div className="social-row">
-              <a href="https://www.facebook.com" target="_blank" rel="noopener noreferrer" title="Facebook">
+              <a href="https://www.facebook.com" target="_blank" rel="noopener noreferrer" title="Facebook" aria-label="Follow Clickaaro on Facebook">
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
               </a>
-              <a href="https://www.instagram.com/clickaaro/" target="_blank" rel="noopener noreferrer" title="Instagram">
+              <a href="https://www.instagram.com/clickaaro/" target="_blank" rel="noopener noreferrer" title="Instagram" aria-label="Follow Clickaaro on Instagram">
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
               </a>
             </div>
@@ -1013,42 +1247,49 @@ const ContactSection = ({ user, onLoginClick }) => {
 
         <div className="form-card glass-card">
           <form className="proposal-form" onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label>Full Name</label>
+            <div className={`form-group ${fieldErrors.name ? 'has-error' : ''}`}>
+              <label htmlFor="proposal-name">Full Name</label>
               <input 
+                id="proposal-name"
                 type="text" 
                 placeholder="Your name" 
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => { setName(e.target.value); clearFieldError('name'); }}
+                aria-invalid={!!fieldErrors.name}
+                aria-describedby={fieldErrors.name ? 'proposal-name-error' : undefined}
                 required 
               />
+              {fieldErrors.name && <p className="field-error" id="proposal-name-error" role="alert">{fieldErrors.name}</p>}
             </div>
-            <div className="form-group">
-                <label>Phone Number</label>
+            <div className={`form-group ${fieldErrors.phone ? 'has-error' : ''}`}>
+                <label htmlFor="proposal-phone">Phone Number</label>
                 <input 
+                  id="proposal-phone"
                   type="tel" 
                   placeholder="Your phone number" 
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value.replace(/[^0-9+]/g, ''))}
-                  pattern="^[+]?[0-9]{10,15}$"
-                  title="Please enter a valid phone number (10-15 digits, optional + prefix)"
+                  onChange={(e) => { setPhone(e.target.value.replace(/[^0-9+]/g, '')); clearFieldError('phone'); }}
+                  aria-invalid={!!fieldErrors.phone}
+                  aria-describedby={fieldErrors.phone ? 'proposal-phone-error' : undefined}
                   required 
                 />
+                {fieldErrors.phone && <p className="field-error" id="proposal-phone-error" role="alert">{fieldErrors.phone}</p>}
               </div>
             <div className="form-group">
-              <label>Business Goal</label>
+              <label htmlFor="proposal-goal">Business Goal</label>
               <textarea 
+                id="proposal-goal"
                 placeholder="Tell us what growth looks like for you" 
                 rows="4"
                 value={goal}
                 onChange={(e) => setGoal(e.target.value)}
               ></textarea>
             </div>
-            {errorMessage && (
-              <div className="auth-message error">{errorMessage}</div>
+            {formError && (
+              <div className="auth-message error" role="alert">{formError}</div>
             )}
             <button type="submit" className="btn-primary neon-glow" disabled={isSubmitted || isLoading}>
-              {isLoading ? <span className="loader"></span> : (isSubmitted ? 'Sent Successfully!' : 'Request Proposal')}
+              {isLoading ? <NeonLoader /> : (isSubmitted ? 'Sent Successfully!' : 'Request Proposal')}
             </button>
           </form>
         </div>
@@ -1124,7 +1365,7 @@ const AdminPanel = ({ user, onLogout }) => {
         <div className="login-prompt-overlay">
           <div className="prompt-content">
             <div className="lock-icon"><i className="fas fa-lock"></i></div>
-            <h2>Admin Access Required</h2>
+            <h1>Admin Access Required</h1>
             <p>You need to be signed in as an admin to access this area.</p>
           </div>
         </div>
@@ -1157,14 +1398,14 @@ const AdminPanel = ({ user, onLogout }) => {
       <div className="admin-content">
         {activeTab === 'requests' && (
           isLoading ? (
-            <div className="no-data"><span className="loader"></span></div>
+            <div className="no-data"><NeonLoader variant="bar" /></div>
           ) : proposals.length === 0 ? (
             <div className="no-data">No proposals yet. When users submit the contact form, they'll appear here.</div>
           ) : (
             proposals.map((proposal) => (
               <div key={proposal._id} className="proposal-card">
                 <div className="card-header">
-                  <h2>{proposal.name}</h2>
+                  <h3>{proposal.name}</h3>
                   <span className="timestamp">
                     {proposal.createdAt ? new Date(proposal.createdAt).toLocaleString() : proposal.timestamp}
                   </span>
@@ -1184,14 +1425,14 @@ const AdminPanel = ({ user, onLogout }) => {
 
         {activeTab === 'chat' && (
           isLoading ? (
-            <div className="no-data"><span className="loader"></span></div>
+            <div className="no-data"><NeonLoader variant="bar" /></div>
           ) : chatSessions.length === 0 ? (
             <div className="no-data">No chat sessions yet.</div>
           ) : (
             chatSessions.map((chat) => (
               <div key={chat._id} className="chat-session-card">
                 <div className="card-header">
-                  <h2>Session: {chat.sessionId}</h2>
+                  <h3>Session: {chat.sessionId}</h3>
                   <span className="timestamp">
                     {chat.lastUpdated || (chat.updatedAt ? new Date(chat.updatedAt).toLocaleString() : '')}
                   </span>
@@ -1295,6 +1536,22 @@ const Chatbot = () => {
       if (e.key === 'Escape') {
         setIsOpen(false);
         if (toggleBtnRef.current) toggleBtnRef.current.focus();
+        return;
+      }
+      if (e.key === 'Tab' && chatWindowRef.current) {
+        const focusable = chatWindowRef.current.querySelectorAll(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
 
@@ -1356,10 +1613,11 @@ const Chatbot = () => {
   return (
     <div className={`chatbot-container ${isOpen ? 'open' : ''}`}>
       <div
+        id="chatbot-window"
         className="chatbot-window glass-card"
         ref={chatWindowRef}
         role="dialog"
-        aria-modal="false"
+        aria-modal="true"
         aria-labelledby="chatbot-title"
         aria-hidden={!isOpen}
       >
@@ -1372,6 +1630,7 @@ const Chatbot = () => {
             onClick={() => { setIsOpen(false); if (toggleBtnRef.current) toggleBtnRef.current.focus(); }}
             ref={closeBtnRef}
             aria-label="Close chatbot conversation"
+            tabIndex={isOpen ? 0 : -1}
           >&times;</button>
         </div>
         <div className="chatbot-messages" role="log" aria-live="polite" aria-label="Chat messages">
@@ -1390,16 +1649,24 @@ const Chatbot = () => {
             onChange={(e) => setInput(e.target.value)}
             ref={inputRef}
             aria-label="Send message to chatbot"
+            tabIndex={isOpen ? 0 : -1}
           />
-          <button type="submit" aria-label="Send message"><i className="fas fa-paper-plane" aria-hidden="true"></i></button>
+          <button type="submit" aria-label="Send message" tabIndex={isOpen ? 0 : -1}><i className="fas fa-paper-plane" aria-hidden="true"></i></button>
         </form>
       </div>
       <button
         type="button"
         className="chatbot-btn neon-glow"
         onClick={() => setIsOpen(!isOpen)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setIsOpen(!isOpen);
+          }
+        }}
         ref={toggleBtnRef}
         aria-expanded={isOpen}
+        aria-controls="chatbot-window"
         aria-label={isOpen ? 'Close Clickaaro AI chatbot' : 'Open Clickaaro AI chatbot assistant'}
       >
         <i className="fas fa-robot" aria-hidden="true"></i> <span>Chat with AI</span>
@@ -1410,14 +1677,14 @@ const Chatbot = () => {
 
 const FloatingActions = () => (
   <>
-    <a href="https://wa.me/917908755843" className="floating-btn whatsapp-btn" target="_blank" rel="noopener noreferrer">
-      <i className="fa-brands fa-whatsapp"></i> <span>WhatsApp Us</span>
+    <a href="https://wa.me/917908755843" className="floating-btn whatsapp-btn" target="_blank" rel="noopener noreferrer" aria-label="Chat with us on WhatsApp">
+      <i className="fa-brands fa-whatsapp" aria-hidden="true"></i> <span>WhatsApp Us</span>
     </a>
-    <a href="tel:+917908755843" className="floating-btn call-btn">
-      <i className="fas fa-phone-alt"></i> <span>Give Us a Call</span>
+    <a href="tel:+917908755843" className="floating-btn call-btn" aria-label="Call Clickaaro">
+      <i className="fas fa-phone-alt" aria-hidden="true"></i> <span>Give Us a Call</span>
     </a>
-    <button className="back-to-top" onClick={() => window.scrollTo({top: 0, behavior: 'smooth'})}>
-      <i className="fas fa-arrow-up"></i>
+    <button type="button" className="back-to-top" onClick={() => window.scrollTo({top: 0, behavior: 'smooth'})} aria-label="Back to top">
+      <i className="fas fa-arrow-up" aria-hidden="true"></i>
     </button>
   </>
 );
@@ -1439,8 +1706,8 @@ const Footer = ({ user, onLoginClick }) => {
           <div className="logo">Clickaaro</div>
           <p className="tagline">Defying the physical limits of traditional marketing through data and design.</p>
           <div className="social-links">
-            <a href="https://www.facebook.com" target="_blank" rel="noopener noreferrer"><i className="fa-brands fa-facebook-f"></i></a>
-            <a href="https://www.instagram.com/clickaaro/" target="_blank" rel="noopener noreferrer"><i className="fa-brands fa-instagram"></i></a>
+            <a href="https://www.facebook.com" target="_blank" rel="noopener noreferrer" aria-label="Follow Clickaaro on Facebook"><i className="fa-brands fa-facebook-f" aria-hidden="true"></i></a>
+            <a href="https://www.instagram.com/clickaaro/" target="_blank" rel="noopener noreferrer" aria-label="Follow Clickaaro on Instagram"><i className="fa-brands fa-instagram" aria-hidden="true"></i></a>
           </div>
         </div>
         
@@ -1457,10 +1724,10 @@ const Footer = ({ user, onLoginClick }) => {
         <div className="footer-col">
           <h3>Resources</h3>
           <ul>
-            <li><a href="#">Case Studies</a></li>
-            <li><a href="#">Gravity Guide</a></li>
-            <li><a href="#">Agency Blog</a></li>
-            <li><a href="#">Support Center</a></li>
+            <li><a href="#portfolio">Case Studies</a></li>
+            <li><a href="#contact-details">Gravity Guide</a></li>
+            <li><a href="#contact-details">Agency Blog</a></li>
+            <li><a href="#contact-details">Support Center</a></li>
           </ul>
         </div>
         
@@ -1490,7 +1757,7 @@ const Footer = ({ user, onLoginClick }) => {
       </div>
       
       <div className="footer-bottom">
-        <p>&copy; 2024 Clickaaro. All rights reserved. Powered by Gravity.</p>
+        <p>&copy; 2026 Clickaaro. All rights reserved. Powered by Gravity.</p>
         <div className="footer-legal-links">
           <a href="#privacy-policy">Privacy Policy</a>
           <span className="footer-dot">·</span>
@@ -1507,7 +1774,7 @@ const YouTubeSection = () => (
       <div className="youtube-info">
         <img src="/assets/youtube_logo.png" alt="Clickaaro YouTube channel - watch video case studies and marketing strategy content" className="youtube-logo-main" loading="lazy" decoding="async" />
         <div className="youtube-text">
-          <h2>See Our Work in <span className="neon-text-pink">Action</span></h2>
+          <h2 className="section-title">See Our Work in <span className="neon-text-pink">Action</span></h2>
           <p>Subscribe to our YouTube channel for behind-the-scenes content, strategy breakdowns, and real-time case studies.</p>
           <a 
             href="https://www.youtube.com" 
@@ -1527,7 +1794,7 @@ const YouTubeSection = () => (
 const NotFound = () => (
   <section className="not-found-section">
     <div className="not-found-card glass-card">
-      <h1 className="nf-404 neon-text">404</h1>
+      <h1 className="nf-404 neon-text" aria-label="Error 404">404</h1>
       <h2>Lost in Space</h2>
       <p>The page you're looking for has drifted outside our galaxy.</p>
       <a href="#hero" className="btn-primary neon-glow nf-home">
@@ -1752,6 +2019,7 @@ function App() {
 
   return (
     <div className="App">
+      <ScrollProgressBar />
       <Navbar onLoginClick={() => setLoginOpen(true)} user={user} onLogout={handleLogout} />
       <LoginModal 
         isOpen={loginOpen} 

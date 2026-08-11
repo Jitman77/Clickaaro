@@ -28,6 +28,8 @@ const proposalSchema = new mongoose.Schema(
   }
 );
 
+proposalSchema.index({ user: 1, createdAt: -1 });
+
 const Proposal = mongoose.model('Proposal', proposalSchema);
 
 export default Proposal;

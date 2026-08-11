@@ -1,7 +1,10 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
+import { initCookieConsent } from './cookieConsent.js';
 import './index.css';
+
+initCookieConsent();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

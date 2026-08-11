@@ -1,6 +1,9 @@
 import express from 'express';
 import dotenv from 'dotenv';
 import cors from 'cors';
+import helmet from 'helmet';
+import morgan from 'morgan';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import rateLimit from 'express-rate-limit';
@@ -14,6 +17,25 @@ dotenv.config();
 connectDB();
 
 const app = express();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+app.use(helmet());
+
+if (process.env.NODE_ENV === 'production') {
+  const logsDir = path.resolve(__dirname, 'logs');
+  fs.mkdirSync(logsDir, { recursive: true });
+  const accessLogStream = fs.createWriteStream(
+    path.join(logsDir, 'access.log'),
+    { flags: 'a' }
+  );
+  app.use(
+    morgan(':method :url :status :response-time ms', { stream: accessLogStream })
+  );
+} else {
+  app.use(morgan('dev'));
+}
 
 const allowedOrigins = [process.env.FRONTEND_URL].filter(Boolean);
 
@@ -56,9 +78,6 @@ app.use('/api/chat', chatRoutes);
 app.all('/api/*', (req, res) => {
   res.status(404).json({ message: 'API endpoint not found.' });
 });
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 if (process.env.NODE_ENV === 'production') {
   const frontendBuild = path.resolve(__dirname, '../frontend/dist');
